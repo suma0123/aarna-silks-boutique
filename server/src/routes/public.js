@@ -130,6 +130,80 @@ publicRouter.get('/products', (req, res) => {
   res.json(hydrateProducts(rows));
 });
 
+const reviewSchema = z.object({
+  name: z.string().trim().min(2, 'Please enter your name.').max(80),
+  rating: z.number().int().min(1).max(5),
+  comment: z.string().trim().min(5, 'Please write a little more about your experience.').max(1000)
+});
+
+publicRouter.get('/products/:productId/reviews', (req, res) => {
+  const productId = Number(req.params.productId);
+  if (!Number.isSafeInteger(productId) || productId < 1) {
+    return res.status(400).json({ error: 'Invalid product.' });
+  }
+
+  const product = db.prepare('SELECT id FROM products WHERE id = ?').get(productId);
+  if (!product) {
+    return res.status(404).json({ error: 'Saree product not found.' });
+  }
+
+  const reviews = db
+    .prepare(
+      `SELECT id, customer_name AS name, rating, comment, created_at AS createdAt
+       FROM product_reviews
+       WHERE product_id = ?
+       ORDER BY id DESC
+       LIMIT 100`
+    )
+    .all(productId);
+  const summary = db
+    .prepare(
+      'SELECT COUNT(*) AS totalReviews, COALESCE(AVG(rating), 0) AS averageRating FROM product_reviews WHERE product_id = ?'
+    )
+    .get(productId);
+
+  res.set('Cache-Control', 'no-store');
+  res.json({
+    reviews,
+    averageRating: summary.averageRating,
+    totalReviews: summary.totalReviews
+  });
+});
+
+publicRouter.post('/products/:productId/reviews', (req, res) => {
+  const productId = Number(req.params.productId);
+  if (!Number.isSafeInteger(productId) || productId < 1) {
+    return res.status(400).json({ error: 'Invalid product.' });
+  }
+
+  const parsed = reviewSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({
+      error: parsed.error.issues[0]?.message || 'Please check the review details.'
+    });
+  }
+
+  const product = db.prepare('SELECT id FROM products WHERE id = ?').get(productId);
+  if (!product) {
+    return res.status(404).json({ error: 'Saree product not found.' });
+  }
+
+  const result = db
+    .prepare(
+      `INSERT INTO product_reviews (product_id, customer_name, rating, comment)
+       VALUES (?, ?, ?, ?)`
+    )
+    .run(productId, parsed.data.name, parsed.data.rating, parsed.data.comment);
+  const review = db
+    .prepare(
+      `SELECT id, customer_name AS name, rating, comment, created_at AS createdAt
+       FROM product_reviews WHERE id = ?`
+    )
+    .get(Number(result.lastInsertRowid));
+
+  res.status(201).json({ review });
+});
+
 publicRouter.get('/products/:slugOrId', (req, res) => {
   const key = String(req.params.slugOrId || '').trim();
   const isNumeric = /^\d+$/.test(key);

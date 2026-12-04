@@ -4,12 +4,14 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   Check,
   ChevronLeft,
+  ChevronRight,
   Heart,
   Minus,
   Plus,
   ShieldCheck,
   ShieldOff,
   ShoppingBag,
+  Star,
   Sparkles,
   ZoomIn,
   X
@@ -35,6 +37,16 @@ export function ProductDetailPage() {
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [reviews, setReviews] = useState([]);
+  const [reviewLoading, setReviewLoading] = useState(true);
+  const [reviewSummary, setReviewSummary] = useState({ averageRating: 0, totalReviews: 0 });
+  const [reviewName, setReviewName] = useState('');
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
+  const [reviewLoadError, setReviewLoadError] = useState('');
+  const [reviewError, setReviewError] = useState('');
+  const [reviewMessage, setReviewMessage] = useState('');
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [selectedColor, setSelectedColor] = useState('');
   const [quantity, setQuantity] = useState(1);
@@ -51,6 +63,12 @@ export function ProductDetailPage() {
     setError('');
     setActiveImageIdx(0);
     setQuantity(1);
+    setReviews([]);
+    setReviewLoading(true);
+    setReviewSummary({ averageRating: 0, totalReviews: 0 });
+    setReviewLoadError('');
+    setReviewError('');
+    setReviewMessage('');
 
     apiRequest(`/api/products/${encodeURIComponent(slug)}`)
       .then((data) => {
@@ -58,6 +76,22 @@ export function ProductDetailPage() {
         setProduct(data);
         const initialColor = data.availableColors?.[0] || 'Classic';
         setSelectedColor(initialColor);
+        apiRequest(`/api/products/${data.id}/reviews`)
+          .then((reviewData) => {
+            if (!mounted) return;
+            setReviews(reviewData.reviews || []);
+            setReviewSummary({
+              averageRating: Number(reviewData.averageRating) || 0,
+              totalReviews: Number(reviewData.totalReviews) || 0
+            });
+            setReviewLoading(false);
+          })
+          .catch((err) => {
+            if (mounted) {
+              setReviewLoadError(err.message || 'Could not load reviews.');
+              setReviewLoading(false);
+            }
+          });
       })
       .catch((err) => {
         if (mounted) setError(err.message || 'Could not load saree details.');
@@ -102,6 +136,17 @@ export function ProductDetailPage() {
 
     function handleKeyDown(event) {
       if (event.key === 'Escape') setLightboxOpen(false);
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        const imageCount = product?.images?.length || 0;
+        if (imageCount > 1) {
+          event.preventDefault();
+          setActiveImageIdx((current) =>
+            (current + (event.key === 'ArrowRight' ? 1 : -1) + imageCount) % imageCount
+          );
+          setLightboxZoom(1);
+          setLightboxOffset({ x: 0, y: 0 });
+        }
+      }
     }
 
     window.addEventListener('keydown', handleKeyDown);
@@ -111,7 +156,7 @@ export function ProductDetailPage() {
       window.scrollTo(0, scrollY);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [lightboxOpen]);
+  }, [lightboxOpen, product]);
 
   useEffect(() => {
     if (!lightboxOpen) return undefined;
@@ -206,6 +251,13 @@ export function ProductDetailPage() {
     setLightboxOffset((offset) => (zoom === 1 ? { x: 0, y: 0 } : clampLightboxOffset(offset, zoom)));
   }
 
+  function selectLightboxImage(index) {
+    setActiveImageIdx(index);
+    setLightboxZoom(1);
+    setLightboxOffset({ x: 0, y: 0 });
+    lightboxDragRef.current = null;
+  }
+
   function handleLightboxPointerDown(event) {
     if (lightboxZoom === 1 || event.button !== 0) return;
     event.preventDefault();
@@ -233,6 +285,40 @@ export function ProductDetailPage() {
   function handleLightboxPointerUp(event) {
     if (lightboxDragRef.current?.pointerId === event.pointerId) {
       lightboxDragRef.current = null;
+    }
+  }
+
+  async function handleReviewSubmit(event) {
+    event.preventDefault();
+    setReviewError('');
+    setReviewMessage('');
+    setReviewSubmitting(true);
+
+    try {
+      const data = await apiRequest(`/api/products/${product.id}/reviews`, {
+        method: 'POST',
+        body: JSON.stringify({
+          name: reviewName,
+          rating: reviewRating,
+          comment: reviewComment
+        })
+      });
+      setReviews((current) => [data.review, ...current]);
+      setReviewSummary((current) => ({
+        totalReviews: current.totalReviews + 1,
+        averageRating:
+          (current.averageRating * current.totalReviews + data.review.rating) /
+          (current.totalReviews + 1)
+      }));
+      setReviewName('');
+      setReviewComment('');
+      setReviewRating(5);
+      setReviewError('');
+      setReviewMessage('Thanks for sharing your review.');
+    } catch (err) {
+      setReviewError(err.message || 'Could not submit your review.');
+    } finally {
+      setReviewSubmitting(false);
     }
   }
 
@@ -518,6 +604,160 @@ export function ProductDetailPage() {
         </div>
       </section>
 
+      <section className="border-t border-[#E7D8C7] bg-[#FFFDF8] py-12 sm:py-16">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="mb-8">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#A66A27]">
+              Customer stories
+            </p>
+            <h2 className="mt-1 font-serif text-2xl font-semibold text-[#26180F] sm:text-3xl">
+              Reviews for {product.name}
+            </h2>
+            <GoldFloralDivider className="mt-3" />
+          </div>
+
+          <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(280px,0.8fr)]">
+            <div>
+              <div className="flex items-center gap-4 rounded-xl border border-[#E7D8C7] bg-[#FDF5EA] p-5">
+                <div className="text-center">
+                  <p className="font-serif text-4xl font-semibold text-[#72001F]">
+                    {reviewSummary.totalReviews ? reviewSummary.averageRating.toFixed(1) : '—'}
+                  </p>
+                  <div className="mt-1 flex justify-center" aria-label={`${reviewSummary.averageRating.toFixed(1)} out of 5 stars`}>
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <Star
+                        key={star}
+                        className={`h-4 w-4 ${
+                          reviewSummary.averageRating >= star
+                            ? 'fill-[#A66A27] text-[#A66A27]'
+                            : 'text-[#D7C6B3]'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                </div>
+                <div className="border-l border-[#E7D8C7] pl-4 text-sm text-[#6E5644]">
+                  <p className="font-semibold text-[#26180F]">
+                    {reviewSummary.totalReviews} {reviewSummary.totalReviews === 1 ? 'review' : 'reviews'}
+                  </p>
+                  <p>Share your experience with this saree.</p>
+                </div>
+              </div>
+
+              <div className="mt-5 space-y-4">
+                {reviewLoading ? (
+                  <p className="text-sm text-[#6E5644]">Loading reviews...</p>
+                ) : reviewLoadError ? (
+                  <p role="alert" className="text-sm text-[#72001F]">{reviewLoadError}</p>
+                ) : reviews.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-[#D7C6B3] p-6 text-center">
+                    <p className="font-serif text-lg font-semibold text-[#26180F]">No reviews yet</p>
+                    <p className="mt-1 text-sm text-[#6E5644]">Be the first to share what you think.</p>
+                  </div>
+                ) : (
+                  reviews.map((review) => (
+                    <article key={review.id} className="rounded-xl border border-[#E7D8C7] bg-white p-5">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <h3 className="text-sm font-semibold text-[#26180F]">{review.name}</h3>
+                          <div className="mt-1 flex" aria-label={`${review.rating} out of 5 stars`}>
+                            {[1, 2, 3, 4, 5].map((star) => (
+                              <Star
+                                key={star}
+                                className={`h-3.5 w-3.5 ${
+                                  star <= review.rating
+                                    ? 'fill-[#A66A27] text-[#A66A27]'
+                                    : 'text-[#D7C6B3]'
+                                }`}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                        <time className="text-xs text-[#8E7968]">
+                          {new Date(`${review.createdAt.replace(' ', 'T')}Z`).toLocaleDateString()}
+                        </time>
+                      </div>
+                      <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-[#6E5644]">
+                        {review.comment}
+                      </p>
+                    </article>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <form
+              onSubmit={handleReviewSubmit}
+              className="h-fit rounded-xl border border-[#E7D8C7] bg-[#FDF5EA]/70 p-5 sm:p-6"
+            >
+              <h3 className="font-serif text-xl font-semibold text-[#26180F]">Write a review</h3>
+              <p className="mt-1 text-sm text-[#6E5644]">Tell other customers about your experience.</p>
+
+              <label className="mt-5 block text-xs font-semibold uppercase tracking-wider text-[#6E5644]">
+                Your rating
+              </label>
+              <div className="mt-2 flex gap-1" role="group" aria-label="Choose a rating">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    type="button"
+                    onClick={() => setReviewRating(star)}
+                    aria-label={`${star} star${star === 1 ? '' : 's'}`}
+                    aria-pressed={reviewRating === star}
+                    className="rounded p-1 transition-transform hover:scale-110 focus:outline-none focus:ring-2 focus:ring-[#A66A27]"
+                  >
+                    <Star
+                      className={`h-6 w-6 ${
+                        star <= reviewRating
+                          ? 'fill-[#A66A27] text-[#A66A27]'
+                          : 'text-[#D7C6B3]'
+                      }`}
+                    />
+                  </button>
+                ))}
+              </div>
+
+              <label htmlFor="review-name" className="mt-4 block text-xs font-semibold uppercase tracking-wider text-[#6E5644]">
+                Name
+              </label>
+              <input
+                id="review-name"
+                required
+                minLength={2}
+                maxLength={80}
+                value={reviewName}
+                onChange={(event) => setReviewName(event.target.value)}
+                className="mt-1.5 w-full rounded-lg border border-[#E7D8C7] bg-white px-3.5 py-2.5 text-sm text-[#26180F] focus:border-[#A66A27] focus:outline-none"
+              />
+
+              <label htmlFor="review-comment" className="mt-4 block text-xs font-semibold uppercase tracking-wider text-[#6E5644]">
+                Your review
+              </label>
+              <textarea
+                id="review-comment"
+                required
+                minLength={5}
+                maxLength={1000}
+                rows={4}
+                value={reviewComment}
+                onChange={(event) => setReviewComment(event.target.value)}
+                className="mt-1.5 w-full resize-y rounded-lg border border-[#E7D8C7] bg-white px-3.5 py-2.5 text-sm text-[#26180F] focus:border-[#A66A27] focus:outline-none"
+              />
+
+              {reviewError && <p role="alert" className="mt-3 text-sm text-[#72001F]">{reviewError}</p>}
+              {reviewMessage && <p role="status" className="mt-3 text-sm text-emerald-800">{reviewMessage}</p>}
+              <button
+                type="submit"
+                disabled={reviewSubmitting || reviewLoading}
+                className="mt-4 inline-flex w-full items-center justify-center rounded-lg bg-[#72001F] px-5 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-[#FFF8EF] transition-colors hover:bg-[#570017] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {reviewSubmitting ? 'Submitting...' : 'Submit Review'}
+              </button>
+            </form>
+          </div>
+        </div>
+      </section>
+
       {/* Related Sarees */}
       {product.relatedProducts?.length > 0 && (
         <section className="border-t border-[#E7D8C7] bg-[#FDF5EA]/60 py-14">
@@ -559,6 +799,60 @@ export function ProductDetailPage() {
           >
             <X className="h-6 w-6" />
           </button>
+          <div className="absolute left-5 top-5 z-10 rounded-full bg-[#18080B]/60 px-3 py-1.5 text-sm text-[#FFF8EF]">
+            {activeImageIdx + 1} / {images.length}
+          </div>
+          {images.length > 1 && (
+            <div
+              className="absolute left-1/2 top-5 z-10 flex max-w-[65vw] -translate-x-1/2 gap-2 overflow-x-auto rounded-xl bg-[#18080B]/60 p-2"
+              onClick={(event) => event.stopPropagation()}
+            >
+              {images.map((image, index) => (
+                <button
+                  key={image.id || index}
+                  type="button"
+                  onClick={() => selectLightboxImage(index)}
+                  aria-label={`View photo ${index + 1} of ${images.length}`}
+                  aria-current={index === activeImageIdx ? 'true' : undefined}
+                  className={`h-14 w-11 shrink-0 overflow-hidden rounded border-2 ${
+                    index === activeImageIdx ? 'border-[#E9D3B0]' : 'border-transparent opacity-70'
+                  }`}
+                >
+                  <img
+                    src={image.url}
+                    alt={image.alt || `${product.name} thumbnail ${index + 1}`}
+                    className="h-full w-full object-cover"
+                  />
+                </button>
+              ))}
+            </div>
+          )}
+          {images.length > 1 && (
+            <>
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  selectLightboxImage((activeImageIdx - 1 + images.length) % images.length);
+                }}
+                aria-label="View previous photo"
+                className="absolute left-4 top-1/2 z-10 -translate-y-1/2 rounded-full bg-[#FFF8EF]/20 p-2 text-[#FFF8EF] backdrop-blur-sm hover:bg-[#72001F] sm:left-6"
+              >
+                <ChevronLeft className="h-6 w-6" />
+              </button>
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  selectLightboxImage((activeImageIdx + 1) % images.length);
+                }}
+                aria-label="View next photo"
+                className="absolute right-4 top-1/2 z-10 -translate-y-1/2 rounded-full bg-[#FFF8EF]/20 p-2 text-[#FFF8EF] backdrop-blur-sm hover:bg-[#72001F] sm:right-6"
+              >
+                <ChevronRight className="h-6 w-6" />
+              </button>
+            </>
+          )}
           <div
             ref={lightboxViewportRef}
             className="absolute inset-0 flex items-center justify-center overflow-hidden"
