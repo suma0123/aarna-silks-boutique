@@ -35,7 +35,7 @@ A complete, responsive, production-ready Indian traditional saree boutique featu
 
 ## Production Deployment
 
-The included `render.yaml` configures a free Render web service for a public demo. The preview has admin access, checkout, contact submissions, and sandbox payments disabled. Free services can sleep after inactivity, and their local SQLite data and uploads are temporary and can be lost on restart or redeploy. Do not use this demo deployment to accept real orders or customer information.
+The included `render.yaml` configures a free Render web service for a public demo. Checkout, contact submissions, and sandbox payments are disabled. The demo admin portal can be enabled by setting `DEMO_ADMIN_ENABLED=true` and adding a strong `ADMIN_EMAIL`, `ADMIN_PASSWORD` (at least 14 characters), and `AUTH_SECRET` (at least 32 characters) as private Render environment variables. Never put these credentials in `render.yaml` or source control. Anyone with the demo admin credentials can change the shared storefront. Free services can sleep after inactivity, and their local SQLite data and uploads are temporary and can be lost on restart or redeploy. Do not use this demo deployment to accept real orders or customer information.
 
 For a production store, switch to a paid service with persistent storage, configure strong `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `AUTH_SECRET` values, and add verified Razorpay production credentials. Never commit `.env`, the SQLite database, customer records, or uploaded admin files. Existing local admin changes, orders, contact messages, and uploaded files are not copied to the hosted service.
 

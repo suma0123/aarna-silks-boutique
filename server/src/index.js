@@ -54,7 +54,7 @@ app.use(
 // API Routes
 app.use('/api', publicRouter);
 app.use('/api', ordersRouter);
-if (config.publicShareMode) {
+if (config.publicShareMode && !config.demoAdminEnabled) {
   app.use('/api/admin', (_req, res) => {
     res.status(403).json({ error: 'Admin access is disabled for this public share.' });
   });

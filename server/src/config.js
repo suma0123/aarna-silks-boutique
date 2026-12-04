@@ -10,14 +10,20 @@ dotenv.config({ path: path.join(rootDir, '.env') });
 
 const nodeEnv = process.env.NODE_ENV || 'development';
 const publicShareMode = process.env.PUBLIC_SHARE_MODE === 'true';
-const authSecret = process.env.AUTH_SECRET || (publicShareMode ? crypto.randomBytes(32).toString('hex') : '');
+const demoAdminEnabled = publicShareMode && process.env.DEMO_ADMIN_ENABLED === 'true';
+const authSecret =
+  process.env.AUTH_SECRET ||
+  (publicShareMode && !demoAdminEnabled ? crypto.randomBytes(32).toString('hex') : '');
 const adminEmail = process.env.ADMIN_EMAIL || (publicShareMode ? '' : 'admin@aarnasilks.com');
 const adminPassword = process.env.ADMIN_PASSWORD || (publicShareMode ? '' : 'AarnaSilks@2026');
 
-if (!publicShareMode && authSecret.length < 32) {
+if ((!publicShareMode || demoAdminEnabled) && authSecret.length < 32) {
   throw new Error('Set AUTH_SECRET to a unique value with at least 32 characters.');
 }
-if (!publicShareMode && (adminEmail.trim().length === 0 || adminPassword.length < 14)) {
+if (
+  (!publicShareMode || demoAdminEnabled) &&
+  (adminEmail.trim().length === 0 || adminPassword.length < 14)
+) {
   throw new Error('Set ADMIN_EMAIL and ADMIN_PASSWORD; the password must have at least 14 characters.');
 }
 
@@ -30,6 +36,7 @@ export const config = {
   port: Number(process.env.PORT) || 5050,
   nodeEnv,
   publicShareMode,
+  demoAdminEnabled,
   clientOrigin:
     process.env.CLIENT_ORIGIN || process.env.RENDER_EXTERNAL_URL || 'http://localhost:5173',
   authSecret,

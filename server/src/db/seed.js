@@ -3,20 +3,22 @@ import { config } from '../config.js';
 import { hashPassword } from '../utils/auth.js';
 
 export function seedDatabase() {
-  if (!config.publicShareMode) {
+  if (!config.publicShareMode || config.demoAdminEnabled) {
     const existingAdmin = db
       .prepare('SELECT id FROM admin_users WHERE email = ?')
       .get(config.adminEmail);
 
-    if (!existingAdmin) {
+    if (existingAdmin && config.demoAdminEnabled) {
+      db.prepare('UPDATE admin_users SET name = ?, password_hash = ?, role = ? WHERE id = ?').run(
+        'Aarna Silks Demo Curator',
+        hashPassword(config.adminPassword),
+        'ADMIN',
+        existingAdmin.id
+      );
+    } else if (!existingAdmin) {
       db.prepare(
         'INSERT INTO admin_users (email, name, password_hash, role) VALUES (?, ?, ?, ?)'
-      ).run(
-        config.adminEmail,
-        'Aarna Silks Curator',
-        hashPassword(config.adminPassword),
-        'ADMIN'
-      );
+      ).run(config.adminEmail, 'Aarna Silks Curator', hashPassword(config.adminPassword), 'ADMIN');
     }
   }
 
