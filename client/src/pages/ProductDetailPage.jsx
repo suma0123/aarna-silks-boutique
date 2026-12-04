@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   Check,
@@ -38,6 +38,11 @@ export function ProductDetailPage() {
   const [selectedColor, setSelectedColor] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [lightboxZoom, setLightboxZoom] = useState(1);
+  const [lightboxOffset, setLightboxOffset] = useState({ x: 0, y: 0 });
+  const lightboxViewportRef = useRef(null);
+  const lightboxImageRef = useRef(null);
+  const lightboxDragRef = useRef(null);
 
   useEffect(() => {
     let mounted = true;
@@ -71,6 +76,25 @@ export function ProductDetailPage() {
     }
     return () => setActiveProductForWhatsApp(null);
   }, [product, selectedColor, setActiveProductForWhatsApp]);
+
+  useEffect(() => {
+    if (!lightboxOpen) return undefined;
+
+    const previousBodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    setLightboxZoom(1);
+    setLightboxOffset({ x: 0, y: 0 });
+
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') setLightboxOpen(false);
+    }
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousBodyOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [lightboxOpen]);
 
   if (loading) {
     return (
@@ -125,6 +149,60 @@ export function ProductDetailPage() {
     addToCart(product, quantity, selectedColor);
     setCartDrawerOpen(false);
     navigate('/checkout');
+  }
+
+  function clampLightboxOffset(offset, zoom = lightboxZoom) {
+    const viewport = lightboxViewportRef.current;
+    const image = lightboxImageRef.current;
+    if (!viewport || !image) return offset;
+
+    const maxX = Math.max(0, (image.clientWidth * zoom - viewport.clientWidth) / 2);
+    const maxY = Math.max(0, (image.clientHeight * zoom - viewport.clientHeight) / 2);
+    return {
+      x: Math.max(-maxX, Math.min(maxX, offset.x)),
+      y: Math.max(-maxY, Math.min(maxY, offset.y))
+    };
+  }
+
+  function changeLightboxZoom(nextZoom) {
+    const zoom = Math.max(1, Math.min(3, nextZoom));
+    setLightboxZoom(zoom);
+    setLightboxOffset((offset) => (zoom === 1 ? { x: 0, y: 0 } : clampLightboxOffset(offset, zoom)));
+  }
+
+  function handleLightboxWheel(event) {
+    event.preventDefault();
+    changeLightboxZoom(lightboxZoom + (event.deltaY < 0 ? 0.2 : -0.2));
+  }
+
+  function handleLightboxPointerDown(event) {
+    if (lightboxZoom === 1 || event.button !== 0) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    lightboxDragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      startOffset: lightboxOffset
+    };
+  }
+
+  function handleLightboxPointerMove(event) {
+    const drag = lightboxDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+
+    setLightboxOffset(
+      clampLightboxOffset({
+        x: drag.startOffset.x + event.clientX - drag.startX,
+        y: drag.startOffset.y + event.clientY - drag.startY
+      })
+    );
+  }
+
+  function handleLightboxPointerUp(event) {
+    if (lightboxDragRef.current?.pointerId === event.pointerId) {
+      lightboxDragRef.current = null;
+    }
   }
 
   return (
@@ -433,7 +511,10 @@ export function ProductDetailPage() {
       {/* Lightbox Modal */}
       {lightboxOpen && activeImage && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#18080B]/90 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Zoomed product photograph"
+          className="fixed inset-0 z-50 overflow-hidden bg-[#18080B]/90 backdrop-blur-sm"
           onClick={() => setLightboxOpen(false)}
         >
           <button
@@ -444,12 +525,64 @@ export function ProductDetailPage() {
           >
             <X className="h-6 w-6" />
           </button>
-          <img
-            src={activeImage.url}
-            alt={activeImage.alt || product.name}
-            className="max-h-[90vh] max-w-full rounded-xl object-contain shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          />
+          <div
+            ref={lightboxViewportRef}
+            className="absolute inset-0 flex items-center justify-center overflow-hidden"
+            style={{ touchAction: 'none' }}
+            onClick={(event) => event.stopPropagation()}
+            onWheel={handleLightboxWheel}
+          >
+            <img
+              ref={lightboxImageRef}
+              src={activeImage.url}
+              alt={activeImage.alt || product.name}
+              draggable="false"
+              className={`max-h-[85vh] max-w-[90vw] select-none rounded-xl object-contain shadow-2xl ${
+                lightboxZoom > 1 ? 'cursor-grab active:cursor-grabbing' : 'cursor-zoom-in'
+              }`}
+              style={{
+                transform: `translate(${lightboxOffset.x}px, ${lightboxOffset.y}px) scale(${lightboxZoom})`,
+                touchAction: 'none'
+              }}
+              onDoubleClick={() => changeLightboxZoom(lightboxZoom === 1 ? 2 : 1)}
+              onPointerDown={handleLightboxPointerDown}
+              onPointerMove={handleLightboxPointerMove}
+              onPointerUp={handleLightboxPointerUp}
+              onPointerCancel={handleLightboxPointerUp}
+            />
+          </div>
+          <div
+            className="absolute bottom-5 left-1/2 z-10 flex -translate-x-1/2 items-center gap-3 rounded-full bg-[#FFF8EF]/15 px-3 py-2 text-[#FFF8EF] backdrop-blur-sm"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => changeLightboxZoom(lightboxZoom - 0.5)}
+              aria-label="Zoom out"
+              className="rounded-full p-1 hover:bg-[#FFF8EF]/20 disabled:opacity-40"
+              disabled={lightboxZoom === 1}
+            >
+              <Minus className="h-5 w-5" />
+            </button>
+            <span className="min-w-12 text-center text-sm tabular-nums">{Math.round(lightboxZoom * 100)}%</span>
+            <button
+              type="button"
+              onClick={() => changeLightboxZoom(lightboxZoom + 0.5)}
+              aria-label="Zoom in"
+              className="rounded-full p-1 hover:bg-[#FFF8EF]/20 disabled:opacity-40"
+              disabled={lightboxZoom === 3}
+            >
+              <Plus className="h-5 w-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => changeLightboxZoom(1)}
+              aria-label="Reset image zoom"
+              className="rounded-full px-2 py-1 text-xs hover:bg-[#FFF8EF]/20"
+            >
+              Reset
+            </button>
+          </div>
         </div>
       )}
     </div>
