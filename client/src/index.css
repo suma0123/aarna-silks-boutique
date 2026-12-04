@@ -1,0 +1,45 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: 'Lato', system-ui, -apple-system, sans-serif;
+    background-color: #FFF8EF;
+    color: #26180F;
+    overflow-x: hidden;
+  }
+
+  body {
+    overflow-x: hidden;
+    background-color: #FFF8EF;
+    color: #26180F;
+  }
+
+  h1, h2, h3, h4, .font-serif {
+    font-family: 'Playfair Display', Georgia, serif;
+  }
+}
+
+.price-serif {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-variant-numeric: lining-nums;
+}
+
+/* Subtle traditional floral damask pattern overlay for luxury sections */
+.heritage-floral-bg {
+  background-image: radial-gradient(circle at 20px 20px, rgba(166, 106, 39, 0.06) 2px, transparent 0),
+    radial-gradient(circle at 60px 60px, rgba(114, 0, 31, 0.04) 2px, transparent 0);
+  background-size: 80px 80px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
