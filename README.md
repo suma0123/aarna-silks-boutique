@@ -35,9 +35,9 @@ A complete, responsive, production-ready Indian traditional saree boutique featu
 
 ## Production Deployment
 
-The included `render.yaml` configures a paid Render web service and persistent disk for the SQLite database and uploaded product photos. Connect the repository in Render, then enter `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and a unique `AUTH_SECRET` in the deployment setup. Add Razorpay production keys before enabling real checkout. Never commit `.env`, the SQLite database, customer records, or uploaded admin files.
+The included `render.yaml` configures a free Render web service for a public demo. The preview has admin access, checkout, contact submissions, and sandbox payments disabled. Free services can sleep after inactivity, and their local SQLite data and uploads are temporary and can be lost on restart or redeploy. Do not use this demo deployment to accept real orders or customer information.
 
-The database and uploads are excluded from Git. Existing local admin changes, orders, contact messages, and uploaded files are not copied to the hosted service.
+For a production store, switch to a paid service with persistent storage, configure strong `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `AUTH_SECRET` values, and add verified Razorpay production credentials. Never commit `.env`, the SQLite database, customer records, or uploaded admin files. Existing local admin changes, orders, contact messages, and uploaded files are not copied to the hosted service.
 
 ## Payment Security & Prepaid-Only Policy
 

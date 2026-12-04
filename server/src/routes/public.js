@@ -174,6 +174,10 @@ const contactSchema = z.object({
 });
 
 publicRouter.post('/contact', (req, res) => {
+  if (config.publicShareMode) {
+    return res.status(503).json({ error: 'Contact submissions are disabled in this demo.' });
+  }
+
   const parsed = contactSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({

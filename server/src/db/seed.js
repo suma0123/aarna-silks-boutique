@@ -3,20 +3,21 @@ import { config } from '../config.js';
 import { hashPassword } from '../utils/auth.js';
 
 export function seedDatabase() {
-  // Ensure default admin exists
-  const existingAdmin = db
-    .prepare('SELECT id FROM admin_users WHERE email = ?')
-    .get(config.adminEmail);
+  if (!config.publicShareMode) {
+    const existingAdmin = db
+      .prepare('SELECT id FROM admin_users WHERE email = ?')
+      .get(config.adminEmail);
 
-  if (!existingAdmin) {
-    db.prepare(
-      'INSERT INTO admin_users (email, name, password_hash, role) VALUES (?, ?, ?, ?)'
-    ).run(
-      config.adminEmail,
-      'Aarna Silks Curator',
-      hashPassword(config.adminPassword),
-      'ADMIN'
-    );
+    if (!existingAdmin) {
+      db.prepare(
+        'INSERT INTO admin_users (email, name, password_hash, role) VALUES (?, ?, ?, ?)'
+      ).run(
+        config.adminEmail,
+        'Aarna Silks Curator',
+        hashPassword(config.adminPassword),
+        'ADMIN'
+      );
+    }
   }
 
   // Seed default store settings if missing

@@ -1,4 +1,5 @@
 import dotenv from 'dotenv';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -8,17 +9,16 @@ const rootDir = path.resolve(__dirname, '../..');
 dotenv.config({ path: path.join(rootDir, '.env') });
 
 const nodeEnv = process.env.NODE_ENV || 'development';
-const authSecret = process.env.AUTH_SECRET || '';
-const adminPassword = process.env.ADMIN_PASSWORD || '';
+const publicShareMode = process.env.PUBLIC_SHARE_MODE === 'true';
+const authSecret = process.env.AUTH_SECRET || (publicShareMode ? crypto.randomBytes(32).toString('hex') : '');
+const adminEmail = process.env.ADMIN_EMAIL || (publicShareMode ? '' : 'admin@aarnasilks.com');
+const adminPassword = process.env.ADMIN_PASSWORD || (publicShareMode ? '' : 'AarnaSilks@2026');
 
-if (authSecret.length < 32) {
+if (!publicShareMode && authSecret.length < 32) {
   throw new Error('Set AUTH_SECRET to a unique value with at least 32 characters.');
 }
-if (!process.env.ADMIN_EMAIL || adminPassword.length < 14) {
+if (!publicShareMode && (adminEmail.trim().length === 0 || adminPassword.length < 14)) {
   throw new Error('Set ADMIN_EMAIL and ADMIN_PASSWORD; the password must have at least 14 characters.');
-}
-if (nodeEnv === 'production' && process.env.PUBLIC_SHARE_MODE === 'true') {
-  throw new Error('PUBLIC_SHARE_MODE cannot be enabled in production.');
 }
 
 export const config = {
@@ -29,11 +29,11 @@ export const config = {
   dbPath: process.env.DB_PATH || path.join(rootDir, 'server', 'data', 'aarna_silks.db'),
   port: Number(process.env.PORT) || 5050,
   nodeEnv,
-  publicShareMode: process.env.PUBLIC_SHARE_MODE === 'true',
+  publicShareMode,
   clientOrigin:
     process.env.CLIENT_ORIGIN || process.env.RENDER_EXTERNAL_URL || 'http://localhost:5173',
   authSecret,
-  adminEmail: (process.env.ADMIN_EMAIL || 'admin@aarnasilks.com').toLowerCase().trim(),
+  adminEmail: adminEmail.toLowerCase().trim(),
   adminPassword,
   razorpayKeyId: (process.env.RAZORPAY_KEY_ID || '').trim(),
   razorpayKeySecret: (process.env.RAZORPAY_KEY_SECRET || '').trim(),

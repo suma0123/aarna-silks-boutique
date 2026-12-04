@@ -2,34 +2,16 @@ services:
   - type: web
     name: aarna-silks-store
     runtime: node
-    plan: starter
+    plan: free
     buildCommand: npm ci --prefix server && npm ci --prefix client && npm run build
     startCommand: npm start
     healthCheckPath: /api/health
-    disk:
-      name: aarna-silks-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: NODE_ENV
         value: production
       - key: NODE_VERSION
         value: 22.16.0
-      - key: DB_PATH
-        value: /var/data/aarna_silks.db
-      - key: UPLOADS_DIR
-        value: /var/data/uploads/products
+      - key: PUBLIC_SHARE_MODE
+        value: true
       - key: ALLOW_LOCAL_PAYMENT_SIMULATION
         value: false
-      - key: ADMIN_EMAIL
-        sync: false
-      - key: ADMIN_PASSWORD
-        sync: false
-      - key: AUTH_SECRET
-        sync: false
-      - key: RAZORPAY_KEY_ID
-        sync: false
-      - key: RAZORPAY_KEY_SECRET
-        sync: false
-      - key: RAZORPAY_WEBHOOK_SECRET
-        sync: false

@@ -94,6 +94,10 @@ const checkoutSchema = z.object({
 });
 
 ordersRouter.post('/orders/checkout', async (req, res) => {
+  if (config.publicShareMode) {
+    return res.status(503).json({ error: 'Checkout is disabled in this demo.' });
+  }
+
   // Explicitly reject Cash on Delivery on the server
   const rawMethod = String(req.body?.paymentMethod || 'PREPAID_ONLINE').toUpperCase();
   if (rawMethod === 'COD' || rawMethod === 'CASH_ON_DELIVERY') {
