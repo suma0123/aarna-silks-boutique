@@ -113,6 +113,25 @@ export function ProductDetailPage() {
     };
   }, [lightboxOpen]);
 
+  useEffect(() => {
+    if (!lightboxOpen) return undefined;
+
+    const viewport = lightboxViewportRef.current;
+    if (!viewport) return undefined;
+
+    function handleWheel(event) {
+      event.preventDefault();
+      setLightboxZoom((currentZoom) => {
+        const zoom = Math.max(1, Math.min(3, currentZoom + (event.deltaY < 0 ? 0.2 : -0.2)));
+        setLightboxOffset((offset) => (zoom === 1 ? { x: 0, y: 0 } : clampLightboxOffset(offset, zoom)));
+        return zoom;
+      });
+    }
+
+    viewport.addEventListener('wheel', handleWheel, { passive: false });
+    return () => viewport.removeEventListener('wheel', handleWheel);
+  }, [lightboxOpen]);
+
   if (loading) {
     return (
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
@@ -185,11 +204,6 @@ export function ProductDetailPage() {
     const zoom = Math.max(1, Math.min(3, nextZoom));
     setLightboxZoom(zoom);
     setLightboxOffset((offset) => (zoom === 1 ? { x: 0, y: 0 } : clampLightboxOffset(offset, zoom)));
-  }
-
-  function handleLightboxWheel(event) {
-    event.preventDefault();
-    changeLightboxZoom(lightboxZoom + (event.deltaY < 0 ? 0.2 : -0.2));
   }
 
   function handleLightboxPointerDown(event) {
@@ -547,7 +561,6 @@ export function ProductDetailPage() {
             className="absolute inset-0 flex items-center justify-center overflow-hidden"
             style={{ touchAction: 'none' }}
             onClick={(event) => event.stopPropagation()}
-            onWheel={handleLightboxWheel}
           >
             <img
               ref={lightboxImageRef}
