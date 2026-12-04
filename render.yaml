@@ -3,7 +3,7 @@ services:
     name: aarna-silks-store
     runtime: node
     plan: free
-    buildCommand: npm ci --prefix server && npm ci --prefix client && npm run build
+    buildCommand: npm ci --prefix server && npm ci --include=dev --prefix client && npm run build
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:
