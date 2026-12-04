@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   Check,
@@ -80,8 +81,22 @@ export function ProductDetailPage() {
   useEffect(() => {
     if (!lightboxOpen) return undefined;
 
-    const previousBodyOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const body = document.body;
+    const root = document.documentElement;
+    const scrollY = window.scrollY;
+    const previousBodyStyles = {
+      overflow: body.style.overflow,
+      position: body.style.position,
+      top: body.style.top,
+      width: body.style.width
+    };
+    const previousRootOverflow = root.style.overflow;
+
+    root.style.overflow = 'hidden';
+    body.style.overflow = 'hidden';
+    body.style.position = 'fixed';
+    body.style.top = `-${scrollY}px`;
+    body.style.width = '100%';
     setLightboxZoom(1);
     setLightboxOffset({ x: 0, y: 0 });
 
@@ -91,7 +106,9 @@ export function ProductDetailPage() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.body.style.overflow = previousBodyOverflow;
+      root.style.overflow = previousRootOverflow;
+      Object.assign(body.style, previousBodyStyles);
+      window.scrollTo(0, scrollY);
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [lightboxOpen]);
@@ -509,7 +526,7 @@ export function ProductDetailPage() {
       <TrustSection />
 
       {/* Lightbox Modal */}
-      {lightboxOpen && activeImage && (
+      {lightboxOpen && activeImage && createPortal((
         <div
           role="dialog"
           aria-modal="true"
@@ -584,7 +601,7 @@ export function ProductDetailPage() {
             </button>
           </div>
         </div>
-      )}
+      ), document.body)}
     </div>
   );
 }
