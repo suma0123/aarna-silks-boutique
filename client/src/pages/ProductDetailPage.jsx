@@ -550,9 +550,12 @@ export function ProductDetailPage() {
         >
           <button
             type="button"
-            onClick={() => setLightboxOpen(false)}
+            onClick={(event) => {
+              event.stopPropagation();
+              setLightboxOpen(false);
+            }}
             aria-label="Close image zoom"
-            className="absolute right-5 top-5 rounded-full bg-[#FFF8EF]/15 p-2 text-[#FFF8EF] hover:bg-[#72001F]"
+            className="absolute right-5 top-5 z-10 rounded-full bg-[#FFF8EF]/15 p-2 text-[#FFF8EF] hover:bg-[#72001F]"
           >
             <X className="h-6 w-6" />
           </button>
